@@ -6,6 +6,7 @@ import { CanalMesh } from './CanalMesh.tsx'
 // ---- GeoJSON type shapes (minimal, matches our dataset) ----
 interface CanalProperties {
   name: string
+  color: string
   flowSpeed: number
   waterLevel: number
   width: number
@@ -51,6 +52,7 @@ export function CanalLayer() {
 
     return data.features.map(feature => ({
       id: feature.properties.name,
+      color: feature.properties.color,
       flowSpeed: feature.properties.flowSpeed,
       width: feature.properties.width,
       points: feature.geometry.coordinates.map(([lon, lat]) =>
@@ -67,6 +69,7 @@ export function CanalLayer() {
           points={canal.points}
           width={canal.width}
           flowSpeed={canal.flowSpeed}
+          color={canal.color}
         />
       ))}
     </group>

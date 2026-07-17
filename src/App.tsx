@@ -1,10 +1,9 @@
 import { Scene } from './components/Scene.tsx'
 import canalsData from './data/canals.geojson'
-import { flowSpeedToCSS } from './utils/waterColor.ts'
-
 // ---- Minimal GeoJSON type for the legend ----
 interface CanalProperties {
   name: string
+  color: string
   flowSpeed: number
   waterLevel: number
   status: 'normal' | 'low' | 'high'
@@ -60,7 +59,7 @@ export default function App() {
             <div key={p.name} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
               <div style={{
                 width: 24, height: 6, borderRadius: 3,
-                background: flowSpeedToCSS(p.flowSpeed),
+                background: p.color,
                 opacity: 0.85,
               }} />
               <div>
