@@ -1,26 +1,7 @@
 import { Scene } from './components/Scene.tsx'
-import canalsData from './data/canals.geojson'
-// ---- Minimal GeoJSON type for the legend ----
-interface CanalProperties {
-  name: string
-  color: string
-  flowSpeed: number
-  waterLevel: number
-  status: 'normal' | 'low' | 'high'
-}
-interface FeatureCollection {
-  features: { properties: CanalProperties }[]
-}
-
-const STATUS_LABELS: Record<string, string> = {
-  normal: 'Normal',
-  low:    'Low water',
-  high:   'High flow',
-}
+import { legend } from './utils/waterways.ts'
 
 export default function App() {
-  const data = canalsData as unknown as FeatureCollection
-
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh', background: '#0a1628' }}>
       {/* ---- 3D canvas ---- */}
@@ -49,41 +30,22 @@ export default function App() {
         color: '#e0f0ff',
         fontFamily: 'system-ui, sans-serif',
         minWidth: 200,
+        maxHeight: 'calc(100vh - 48px)',
+        overflowY: 'auto',
       }}>
         <p style={{ fontSize: 11, color: '#6a9dc0', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 1 }}>
-          Canals
+          Waterways
         </p>
-        {data.features.map(f => {
-          const p = f.properties
-          return (
-            <div key={p.name} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div style={{
-                width: 24, height: 6, borderRadius: 3,
-                background: p.color,
-                opacity: 0.85,
-              }} />
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 500 }}>{p.name}</div>
-                <div style={{ fontSize: 11, color: '#6a9dc0' }}>
-                  {STATUS_LABELS[p.status]} · {p.flowSpeed.toFixed(1)} m/s · {p.waterLevel.toFixed(1)} m
-                </div>
-              </div>
-            </div>
-          )
-        })}
-
-        {/* Color key */}
-        <div style={{ borderTop: '1px solid #1a3a5c', marginTop: 10, paddingTop: 10 }}>
-          <p style={{ fontSize: 11, color: '#6a9dc0', marginBottom: 6 }}>Flow speed</p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontSize: 10, color: '#4a7a9c' }}>slow</span>
+        {legend.map(({ name, color }) => (
+          <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
             <div style={{
-              flex: 1, height: 6, borderRadius: 3,
-              background: 'linear-gradient(to right, #2a5c8a, #1a7abf, #00d4ff)',
+              width: 24, height: 6, borderRadius: 3,
+              background: color,
+              opacity: 0.85,
             }} />
-            <span style={{ fontSize: 10, color: '#4a7a9c' }}>fast</span>
+            <div style={{ fontSize: 13, fontWeight: 500 }}>{name}</div>
           </div>
-        </div>
+        ))}
       </div>
     </div>
   )

@@ -1,29 +1,24 @@
 import { useRef, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { lineStringToRibbon } from '../utils/geoToRibbon.ts'
+import { polygonsToGeometry, type Polygon } from '../utils/polygonToGeometry.ts'
 import { waterVertexShader, waterFragmentShader } from '../shaders/water.ts'
 interface CanalMeshProps {
-  /** Local XY coordinates (already projected from lon/lat) */
-  points: [number, number][]
-  /** Full width of the ribbon in scene units */
-  width: number
+  /** Water surface polygons in scene XY (km) */
+  polygons: Polygon[]
   /** Flow speed (0–2), drives animation speed */
   flowSpeed: number
-  /** Base water color as a CSS hex string, e.g. "#1976d2".
-   *  Set this per-canal in canals.geojson to give each waterway a distinct look. */
+  /** Unit vector the water flows along, in scene XY */
+  flowDir: [number, number]
+  /** Base water color as a CSS color string, e.g. "#1976d2" */
   color: string
 }
 
-export function CanalMesh({ points, width, flowSpeed, color }: CanalMeshProps) {
+export function CanalMesh({ polygons, flowSpeed, flowDir, color }: CanalMeshProps) {
   const materialRef = useRef<THREE.ShaderMaterial>(null)
 
-  // Build the ribbon geometry once from the projected points.
-  // useMemo prevents rebuilding on every render cycle.
-  const geometry = useMemo(
-    () => lineStringToRibbon(points, width),
-    [points, width]
-  )
+  // Build the surface geometry once; useMemo prevents rebuilding on every render.
+  const geometry = useMemo(() => polygonsToGeometry(polygons), [polygons])
 
   // Build the uniforms object once. The `time` value is mutated directly
   // inside useFrame — this is the standard R3F pattern for animation without
@@ -31,11 +26,11 @@ export function CanalMesh({ points, width, flowSpeed, color }: CanalMeshProps) {
   const uniforms = useMemo(
     () => ({
       time:       { value: 0 },
-      // Color comes from the GeoJSON `color` property — change it there to repaint a canal.
       waterColor: { value: new THREE.Color(color) },
       flowSpeed:  { value: flowSpeed },
+      flowDir:    { value: new THREE.Vector2(flowDir[0], flowDir[1]) },
     }),
-    [flowSpeed, color]
+    [flowSpeed, flowDir, color]
   )
 
   // useFrame runs every animation frame (60fps).
