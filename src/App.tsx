@@ -30,6 +30,16 @@ export default function App() {
         <p style={{ fontSize: 11, color: '#4a7a9c', marginTop: 4 }}>
           Flow animation is illustrative — no live flow data yet
         </p>
+        <a
+          href="#/slides"
+          style={{
+            display: 'inline-block', marginTop: 12, padding: '6px 14px',
+            background: 'rgba(10,22,40,0.85)', border: '1px solid #1a3a5c', borderRadius: 6,
+            color: '#8fd0ff', fontSize: 12, textDecoration: 'none', pointerEvents: 'auto',
+          }}
+        >
+          View slides →
+        </a>
       </div>
 
       {/* ---- Basemap credit ---- */}
