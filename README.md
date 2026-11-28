@@ -1,37 +1,47 @@
 # 3D Canal Flow Visualizer
 
-A WebGL learning project that renders an animated canal network on top of a dark map background. Built with **React**, **TypeScript**, **Vite**, and **React Three Fiber** (Three.js).
+A WebGL learning project that renders real Dutch waterways with an animated water shader on top of a map. Built with **React**, **TypeScript**, **Vite**, and **React Three Fiber** (Three.js).
 
 ## What it renders
 
-The application displays a fake Dutch polder canal network — five waterways with different flow speeds and water levels:
+The app shows the main waterways of the Rotterdam / Biesbosch area (Nieuwe Maas, Nieuwe Waterweg, Oude Maas, Hollandsch Diep, Lek and others) over a grey PDOK map:
 
-| Canal | Flow speed | Status | Color |
-|---|---|---|---|
-| Hoofdkanaal | 0.8 m/s | Normal | Medium blue |
-| Zijkanaal A | 0.5 m/s | Normal | Medium blue |
-| Zijkanaal B | 0.3 m/s | Low water | Dark blue |
-| Dwarssloot | 0.2 m/s | Low water | Dark blue |
-| Poldervaart | 1.3 m/s | High flow | Bright cyan |
+- **Water surfaces** — 45 real polygons (20 named waterways), each drawn with a custom **GLSL water shader**. Every waterway has its own color.
+- **Basemap** — static PDOK BRT Achtergrondkaart tiles (grey theme) under the water.
+- **Legend** (top right) — lists the waterways with their colors. Click an entry to select it.
+- **Selection** — click a waterway on the map or in the legend. It brightens, the others fade, and a panel (bottom left) shows its class, CEMT ship-size class, number of segments, and surface area. Click empty map to deselect.
 
-Each canal is rendered as a **ribbon mesh** — a thin flat strip whose width reflects the canal's size. The color maps from dark blue (slow) to bright cyan (fast), driven by the `flowSpeed` property in the GeoJSON data.
+### What is real and what is a placeholder
 
-The surface is animated using a custom **GLSL water shader** that shifts wave patterns along the canal every frame, creating the illusion of flowing water. Faster canals animate more quickly; slower canals barely move.
+| Part | Status |
+|---|---|
+| Waterway shapes, names, class, CEMT class, area | Real (Rijkswaterstaat) |
+| Map tiles | Real (PDOK) |
+| **Flow speed** | **Placeholder** — guessed from the waterway class (`FLOW_SPEED_BY_TYPE` in `utils/waterways.ts`) |
+| **Flow direction** | **Placeholder** — long axis of each shape, pointing west |
+| Water level | Not used yet — the dataset has none |
 
-A panel in the top-right corner lists each canal with its color swatch, flow speed, water level, and status.
+The dataset has no flow information, so the wave animation is illustrative only.
+
+## Data sources
+
+- **Water:** *Vaargeulen van RWS West-Nederland Zuid* (Rijkswaterstaat), downloaded from the [Nationaal Georegister](https://nationaalgeoregister.nl) as GeoJSON in RD New (EPSG:28992). The app reads the copy in `src/data/vaargeulen.geojson`. The original download lives in `data-source/`, which is git-ignored.
+- **Basemap:** PDOK [BRT Achtergrondkaart](https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0?request=getcapabilities&service=wmts) WMTS, `grijs` layer, loaded at run time (internet connection required).
+
+To use another dataset, replace `src/data/vaargeulen.geojson` with polygons in RD New and update the property names in `utils/waterways.ts`.
 
 ## How it works (short version)
 
 ```
-canals.geojson (lon/lat coordinates)
+vaargeulen.geojson (polygons, RD New metres)
    ↓
-Equirectangular projection → local XY (1 unit = 1 km)
+rdToLocal() → scene XY, centered on the data (1 unit = 1 km)
    ↓
-LineString → ribbon BufferGeometry with UV coordinates
+Polygon → ShapeGeometry (UV = scene XY)
    ↓
-React Three Fiber Canvas
+React Three Fiber Canvas  (PDOK tiles drawn underneath)
    ↓
-Custom ShaderMaterial (water.vert + water.frag)
+Custom ShaderMaterial; waves run along a per-waterway flowDir
    ↓
 useFrame animates `time` uniform every frame
 ```
@@ -41,18 +51,19 @@ useFrame animates `time` uniform every frame
 ```
 src/
   data/
-    canals.geojson          fake canal network (5 features)
+    vaargeulen.geojson      waterway polygons (RD New, EPSG:28992)
   utils/
-    projection.ts           lon/lat → local XY
-    geoToRibbon.ts          LineString coordinates → Three.js BufferGeometry ribbon
-    waterColor.ts           shared flowSpeed → color mapping (used by shader + legend)
+    projection.ts           RD New metres → scene km
+    polygonToGeometry.ts    polygons (with holes) → Three.js ShapeGeometry
+    waterways.ts            loads the data; sets colors, placeholder flow, legend
   shaders/
     water.ts                GLSL vertex + fragment shader strings
   components/
-    CanalMesh.tsx           single canal ribbon + ShaderMaterial + animation loop
-    CanalLayer.tsx          reads GeoJSON, projects all canals, renders CanalMesh list
-    Scene.tsx               React Three Fiber Canvas, camera, OrbitControls, grid
-  App.tsx                   layout wrapper + legend UI
+    BaseMap.tsx             PDOK map tiles under the water
+    CanalMesh.tsx           one waterway mesh + ShaderMaterial + click handling
+    CanalLayer.tsx          renders a CanalMesh per waterway
+    Scene.tsx               React Three Fiber Canvas, camera, controls
+  App.tsx                   layout, legend, details panel, selection state
   main.tsx                  React root
 ```
 
@@ -75,7 +86,8 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 
 **Controls:**
 - **Scroll** — zoom in / out
-- **Right-click drag** — pan the view
+- **Drag** (left or right button, or one finger) — pan the view
+- **Click** a waterway — select it; click empty map to deselect
 
 ## Build for production
 
@@ -85,11 +97,24 @@ npm run build
 
 The compiled output goes to `dist/`.
 
-## Learning milestones
+## Progress and next steps
 
-This project is structured around four incremental milestones described in the source comments:
+Done:
 
-1. **Draw canals** — GeoJSON → ribbon geometry (see `geoToRibbon.ts`)
-2. **Water shader** — UV coordinates drive a GLSL wave pattern (see `shaders/water.ts`)
-3. **Animate** — `useFrame` updates the `time` uniform each frame (see `CanalMesh.tsx`)
-4. **Real data** *(next step)* — replace the fake GeoJSON with a real GeoPackage export and add depth/velocity color coding
+1. **Draw the water** — GeoJSON → geometry (`utils/polygonToGeometry.ts`)
+2. **Water shader** — GLSL wave pattern (`shaders/water.ts`)
+3. **Animate** — `useFrame` updates the `time` uniform (`CanalMesh.tsx`)
+4. **Real geometry** — Rijkswaterstaat polygons in RD New
+5. **Basemap** — static PDOK tiles (`BaseMap.tsx`)
+6. **Selection** — click to highlight and inspect a waterway
+
+Ideas for later:
+
+- **Real flow data** — Rijkswaterstaat publishes water-level and discharge measurements; match stations to waterways to replace the placeholder speed and direction.
+- **Sharper basemap** — tiles are fixed at zoom level 7 (`ZOOM` in `BaseMap.tsx`); load finer levels as the user zooms in.
+- **Interactive map library** — MapLibre GL with the water as a custom layer (needs RD New → lon/lat reprojection, e.g. with `proj4`).
+
+## Known workarounds
+
+- `StrictMode` is removed in `main.tsx` because the canvas stayed at 300×150 with it on. The root cause was not confirmed.
+- `Scene.tsx` resizes the renderer manually in `onCreated` for the same reason.

@@ -5,7 +5,7 @@ import type { Polygon } from './polygonToGeometry.ts'
 type Point = [number, number]
 
 interface Feature {
-  properties: { vaarwegnm: string; vwtype: string; cemt: string }
+  properties: { vaarwegnm: string; vwtype: string; cemt: string; oppervlak: number }
   geometry:
     | { type: 'Polygon'; coordinates: Point[][] }
     | { type: 'MultiPolygon'; coordinates: Point[][][] }
@@ -15,6 +15,10 @@ export interface Waterway {
   id: number
   name: string
   type: string
+  /** CEMT ship-size class, e.g. "VIc" */
+  cemt: string
+  /** Water surface area in m² */
+  area: number
   color: string
   flowSpeed: number
   /** Unit vector the water flows along, in scene XY. */
@@ -49,6 +53,9 @@ for (const polygons of rdPolygons) {
 const centerX = (minX + maxX) / 2
 const centerY = (minY + maxY) / 2
 
+/** Data extent and scene origin in RD New metres; the basemap aligns to these. */
+export const rdBounds = { minX, maxX, minY, maxY, centerX, centerY }
+
 // Placeholder direction: long axis of the shape, pointing west (toward the sea).
 function flowDirection(polygons: Polygon[]): Point {
   const pts = polygons.flatMap(([outer]) => outer)
@@ -80,6 +87,8 @@ export const waterways: Waterway[] = features.map((f, id) => {
     id,
     name: f.properties.vaarwegnm,
     type: f.properties.vwtype,
+    cemt: f.properties.cemt,
+    area: f.properties.oppervlak,
     color: colorByName.get(f.properties.vaarwegnm)!,
     flowSpeed: FLOW_SPEED_BY_TYPE[f.properties.vwtype] ?? DEFAULT_FLOW_SPEED,
     flowDir: flowDirection(polygons),

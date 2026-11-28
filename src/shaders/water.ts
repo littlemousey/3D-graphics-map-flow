@@ -29,6 +29,8 @@ export const waterFragmentShader = /* glsl */ `
   uniform vec3  waterColor; // base color of this canal
   uniform float flowSpeed;  // how fast this canal flows
   uniform vec2  flowDir;    // unit vector the water flows along (scene XY)
+  uniform float highlight;  // 1 when this waterway is selected
+  uniform float dim;        // 1 when another waterway is selected
 
   // Received from the vertex shader (interpolated across the surface)
   varying vec2 vUv;
@@ -65,6 +67,8 @@ export const waterFragmentShader = /* glsl */ `
     float highlight = pow(max(0.0, sin(flowU * 40.0 + time * 5.0)), 12.0) * 0.4;
     col += vec3(highlight);
 
-    gl_FragColor = vec4(col, 0.92);
+    col = mix(col, vec3(1.0), highlight * 0.35);
+
+    gl_FragColor = vec4(col, mix(0.92, 0.35, dim));
   }
 `

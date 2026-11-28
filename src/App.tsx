@@ -1,11 +1,20 @@
+import { useState } from 'react'
 import { Scene } from './components/Scene.tsx'
-import { legend } from './utils/waterways.ts'
+import { legend, waterways } from './utils/waterways.ts'
 
 export default function App() {
+  const [selectedName, setSelectedName] = useState<string | null>(null)
+
+  const parts = waterways.filter(w => w.name === selectedName)
+  const selectedColor = legend.find(l => l.name === selectedName)?.color
+  const types = [...new Set(parts.map(p => p.type))]
+  const cemtClasses = [...new Set(parts.map(p => p.cemt))]
+  const areaKm2 = parts.reduce((sum, p) => sum + p.area, 0) / 1e6
+
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh', background: '#0a1628' }}>
       {/* ---- 3D canvas ---- */}
-      <Scene />
+      <Scene selectedName={selectedName} onSelect={setSelectedName} />
 
       {/* ---- Title overlay ---- */}
       <div style={{
@@ -16,8 +25,19 @@ export default function App() {
           Canal Flow Visualizer
         </h1>
         <p style={{ fontSize: 12, color: '#6a9dc0' }}>
-          Scroll to zoom · Drag to pan
+          Scroll to zoom · Drag to pan · Click a waterway to select
         </p>
+        <p style={{ fontSize: 11, color: '#4a7a9c', marginTop: 4 }}>
+          Flow animation is illustrative — no live flow data yet
+        </p>
+      </div>
+
+      {/* ---- Basemap credit ---- */}
+      <div style={{
+        position: 'absolute', bottom: 8, right: 12,
+        fontSize: 10, color: '#6a9dc0', fontFamily: 'system-ui, sans-serif', pointerEvents: 'none',
+      }}>
+        Map: PDOK BRT Achtergrondkaart (Kadaster) · Water: Rijkswaterstaat
       </div>
 
       {/* ---- Canal legend ---- */}
@@ -37,7 +57,15 @@ export default function App() {
           Waterways
         </p>
         {legend.map(({ name, color }) => (
-          <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+          <div
+            key={name}
+            onClick={() => setSelectedName(name === selectedName ? null : name)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4,
+              padding: '4px 6px', borderRadius: 4, cursor: 'pointer',
+              background: name === selectedName ? 'rgba(255,255,255,0.12)' : 'transparent',
+            }}
+          >
             <div style={{
               width: 24, height: 6, borderRadius: 3,
               background: color,
@@ -47,6 +75,38 @@ export default function App() {
           </div>
         ))}
       </div>
+
+      {/* ---- Selected waterway details ---- */}
+      {selectedName && (
+        <div style={{
+          position: 'absolute', bottom: 24, left: 24,
+          background: 'rgba(10,22,40,0.85)',
+          border: '1px solid #1a3a5c',
+          borderRadius: 8,
+          padding: '14px 18px',
+          color: '#e0f0ff',
+          fontFamily: 'system-ui, sans-serif',
+          minWidth: 240,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+            <div style={{ width: 12, height: 12, borderRadius: 3, background: selectedColor }} />
+            <div style={{ fontSize: 16, fontWeight: 600 }}>{selectedName}</div>
+          </div>
+          <Detail label="Class" value={types.join(', ')} />
+          <Detail label="CEMT class" value={cemtClasses.join(', ')} />
+          <Detail label="Segments" value={String(parts.length)} />
+          <Detail label="Surface area" value={`${areaKm2.toFixed(1)} km²`} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, fontSize: 12, marginBottom: 4 }}>
+      <span style={{ color: '#6a9dc0' }}>{label}</span>
+      <span>{value}</span>
     </div>
   )
 }

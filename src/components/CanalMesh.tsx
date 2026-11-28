@@ -12,9 +12,13 @@ interface CanalMeshProps {
   flowDir: [number, number]
   /** Base water color as a CSS color string, e.g. "#1976d2" */
   color: string
+  selected: boolean
+  /** True when a different waterway is selected */
+  dimmed: boolean
+  onSelect: () => void
 }
 
-export function CanalMesh({ polygons, flowSpeed, flowDir, color }: CanalMeshProps) {
+export function CanalMesh({ polygons, flowSpeed, flowDir, color, selected, dimmed, onSelect }: CanalMeshProps) {
   const materialRef = useRef<THREE.ShaderMaterial>(null)
 
   // Build the surface geometry once; useMemo prevents rebuilding on every render.
@@ -29,6 +33,8 @@ export function CanalMesh({ polygons, flowSpeed, flowDir, color }: CanalMeshProp
       waterColor: { value: new THREE.Color(color) },
       flowSpeed:  { value: flowSpeed },
       flowDir:    { value: new THREE.Vector2(flowDir[0], flowDir[1]) },
+      highlight:  { value: 0 },
+      dim:        { value: 0 },
     }),
     [flowSpeed, flowDir, color]
   )
@@ -38,12 +44,20 @@ export function CanalMesh({ polygons, flowSpeed, flowDir, color }: CanalMeshProp
   // making wave patterns animate forward.
   useFrame((_, delta) => {
     if (materialRef.current) {
-      materialRef.current.uniforms.time.value += delta
+      const u = materialRef.current.uniforms
+      u.time.value += delta
+      u.highlight.value = selected ? 1 : 0
+      u.dim.value = dimmed ? 1 : 0
     }
   })
 
   return (
-    <mesh geometry={geometry}>
+    <mesh
+      geometry={geometry}
+      onClick={e => { e.stopPropagation(); onSelect() }}
+      onPointerOver={e => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
+      onPointerOut={() => { document.body.style.cursor = '' }}
+    >
       <shaderMaterial
         ref={materialRef}
         vertexShader={waterVertexShader}
