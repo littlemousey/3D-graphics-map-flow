@@ -46,11 +46,11 @@ export const waterFragmentShader = /* glsl */ `
     // --- Wave layers ---
     // Two sine waves at different frequencies and speeds create a richer look
     // than a single wave. Both run along the flow (U) direction.
-    float wave1 = sin(flowU * 18.0 + time * 1.8) * 0.5 + 0.5;
-    float wave2 = sin(flowU * 11.0 - time * 1.2 + 2.1) * 0.5 + 0.5;
+    float wave1 = sin(flowU * 18.0) * 0.5 + 0.5;
+    float wave2 = sin(flowU * 11.0 + 2.1) * 0.5 + 0.5;
 
     // A slower ripple that runs across the flow
-    float ripple = sin(dot(vUv, across) * 6.0 + flowU * 4.0 + time * 0.8) * 0.5 + 0.5;
+    float ripple = sin(dot(vUv, across) * 6.0 + flowU * 4.0) * 0.5 + 0.5;
 
     // Blend the three patterns together
     float pattern = wave1 * 0.5 + wave2 * 0.3 + ripple * 0.2;
@@ -61,13 +61,25 @@ export const waterFragmentShader = /* glsl */ `
     vec3 shallowColor = waterColor + vec3(0.08, 0.14, 0.08);
 
     vec3 col = mix(deepColor, shallowColor, pattern);
+    col *= 1.0 + highlight * 0.35;
 
     // --- Highlight streak ---
     // Rare bright flashes that travel along the flow — sun reflection effect.
-    float highlight = pow(max(0.0, sin(flowU * 40.0 + time * 5.0)), 12.0) * 0.4;
-    col += vec3(highlight);
+    float glint = pow(max(0.0, sin(flowU * 40.0)), 12.0) * 0.4;
+    col += vec3(glint);
 
-    col = mix(col, vec3(1.0), highlight * 0.35);
+    col = mix(col, vec3(1.0), glint * 0.35);
+
+    // --- Direction chevrons ---
+    // V-shaped lines whose tips point along flowDir; units are scene km.
+    float period = 0.6;   // spacing along the flow
+    float cellW  = 0.6;   // spacing across the flow
+    float c = mod(dot(vUv, across) + cellW * 0.5, cellW) - cellW * 0.5;
+    float p = along + abs(c) - time * flowSpeed * 0.25;
+    float d = abs(fract(p / period) - 0.5) * period;
+    float line = 1.0 - smoothstep(0.04, 0.04 + fwidth(p), d);
+    float arm  = 1.0 - smoothstep(0.18, 0.24, abs(c));
+    col = mix(col, vec3(1.0), line * arm * 0.6);
 
     gl_FragColor = vec4(col, mix(0.92, 0.35, dim));
   }
