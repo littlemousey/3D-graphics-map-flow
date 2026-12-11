@@ -1,20 +1,24 @@
 import { useState } from 'react'
 import { Scene } from './components/Scene.tsx'
+import { TimeControl } from './components/TimeControl.tsx'
 import { legend, waterways } from './utils/waterways.ts'
+import { FLOW_EXAGGERATION, flowAt, flowRange } from './utils/flow.ts'
 
 export default function App() {
   const [selectedName, setSelectedName] = useState<string | null>(null)
+  const [time, setTime] = useState(flowRange.to)
 
   const parts = waterways.filter(w => w.name === selectedName)
   const selectedColor = legend.find(l => l.name === selectedName)?.color
   const types = [...new Set(parts.map(p => p.type))]
   const cemtClasses = [...new Set(parts.map(p => p.cemt))]
   const areaKm2 = parts.reduce((sum, p) => sum + p.area, 0) / 1e6
+  const flow = parts.length ? flowAt(parts[0].name, time, parts[0].axis) : null
 
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh', background: '#0a1628' }}>
       {/* ---- 3D canvas ---- */}
-      <Scene selectedName={selectedName} onSelect={setSelectedName} />
+      <Scene selectedName={selectedName} time={time} onSelect={setSelectedName} />
 
       {/* ---- Title overlay ---- */}
       <div style={{
@@ -28,7 +32,7 @@ export default function App() {
           Scroll to zoom · Drag to pan · Click a waterway to select
         </p>
         <p style={{ fontSize: 11, color: '#4a7a9c', marginTop: 4 }}>
-          Flow animation is illustrative — no live flow data yet
+          Recorded flow only where a station exists · animation ×{FLOW_EXAGGERATION} real speed
         </p>
         <a
           href="#/slides"
@@ -47,8 +51,10 @@ export default function App() {
         position: 'absolute', bottom: 8, right: 12,
         fontSize: 10, color: '#6a9dc0', fontFamily: 'system-ui, sans-serif', pointerEvents: 'none',
       }}>
-        Map: PDOK BRT Achtergrondkaart (Kadaster) · Water: Rijkswaterstaat
+        Map: PDOK BRT Achtergrondkaart (Kadaster) · Water and flow: Rijkswaterstaat
       </div>
+
+      <TimeControl time={time} onChange={setTime} />
 
       {/* ---- Canal legend ---- */}
       <div style={{
@@ -106,6 +112,10 @@ export default function App() {
           <Detail label="CEMT class" value={cemtClasses.join(', ')} />
           <Detail label="Segments" value={String(parts.length)} />
           <Detail label="Surface area" value={`${areaKm2.toFixed(1)} km²`} />
+          <Detail
+            label="Flow"
+            value={flow ? `${flow.speed.toFixed(2)} m/s · ${flow.stationName}` : 'No measurement'}
+          />
         </div>
       )}
     </div>

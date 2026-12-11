@@ -6,7 +6,8 @@
  *
  * The fragment shader does all the visual work: it treats vUv as scene XY
  * (km), projects it onto the `flowDir` uniform, and shifts the wave pattern
- * with a `time` uniform every frame, creating the illusion of flowing water.
+ * by `phase` (km travelled downstream), creating the illusion of flowing water.
+ * Waterways without flow data (`showFlow` = 0) stay calm and static.
  */
 
 export const waterVertexShader = /* glsl */ `
@@ -25,9 +26,9 @@ export const waterVertexShader = /* glsl */ `
 
 export const waterFragmentShader = /* glsl */ `
   // Uniforms are values set from JavaScript, constant for the whole draw call.
-  uniform float time;       // seconds since start — drives animation
+  uniform float phase;      // km the pattern has travelled downstream
   uniform vec3  waterColor; // base color of this canal
-  uniform float flowSpeed;  // how fast this canal flows
+  uniform float showFlow;   // 1 when measured flow data exists
   uniform vec2  flowDir;    // unit vector the water flows along (scene XY)
   uniform float highlight;  // 1 when this waterway is selected
   uniform float dim;        // 1 when another waterway is selected
@@ -37,11 +38,11 @@ export const waterFragmentShader = /* glsl */ `
 
   void main() {
     // --- Flow animation ---
-    // Distance along the flow direction, shifted over time so the pattern
-    // appears to move "downstream". Higher flowSpeed → pattern moves faster.
+    // Distance along the flow direction, shifted by the accumulated phase so
+    // the pattern appears to move "downstream".
     vec2 across = vec2(-flowDir.y, flowDir.x);
     float along = dot(vUv, flowDir);
-    float flowU = along - time * flowSpeed * 0.25;
+    float flowU = along - phase;
 
     // --- Wave layers ---
     // Two sine waves at different frequencies and speeds create a richer look
@@ -75,11 +76,15 @@ export const waterFragmentShader = /* glsl */ `
     float period = 0.6;   // spacing along the flow
     float cellW  = 0.6;   // spacing across the flow
     float c = mod(dot(vUv, across) + cellW * 0.5, cellW) - cellW * 0.5;
-    float p = along + abs(c) - time * flowSpeed * 0.25;
+    float p = along + abs(c) - phase;
     float d = abs(fract(p / period) - 0.5) * period;
     float line = 1.0 - smoothstep(0.04, 0.04 + fwidth(p), d);
     float arm  = 1.0 - smoothstep(0.18, 0.24, abs(c));
     col = mix(col, vec3(1.0), line * arm * 0.6);
+
+    // No measured flow: flat, calm water without waves or chevrons.
+    vec3 calm = mix(deepColor, shallowColor, 0.5) * (1.0 + highlight * 0.35);
+    col = mix(calm, col, showFlow);
 
     gl_FragColor = vec4(col, mix(0.92, 0.35, dim));
   }

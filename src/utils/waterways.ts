@@ -20,19 +20,10 @@ export interface Waterway {
   /** Water surface area in m² */
   area: number
   color: string
-  flowSpeed: number
-  /** Unit vector the water flows along, in scene XY. */
-  flowDir: Point
+  /** Unit vector along the waterway's long axis; only orients discharge-signed flow. */
+  axis: Point
   polygons: Polygon[]
 }
-
-// Placeholder: the dataset has no flow speed, so guess from the waterway class.
-const FLOW_SPEED_BY_TYPE: Record<string, number> = {
-  hoofdtransportas: 0.8,
-  hoofdvaarweg: 0.6,
-  'overige vaarweg': 0.4,
-}
-const DEFAULT_FLOW_SPEED = 0.3
 
 const features = (vaargeulen as unknown as { features: Feature[] }).features
 
@@ -56,7 +47,7 @@ const centerY = (minY + maxY) / 2
 /** Data extent and scene origin in RD New metres; the basemap aligns to these. */
 export const rdBounds = { minX, maxX, minY, maxY, centerX, centerY }
 
-// Placeholder direction: long axis of the shape, pointing west (toward the sea).
+// Long axis of the shape, pointing west (toward the sea).
 function flowDirection(polygons: Polygon[]): Point {
   const pts = polygons.flatMap(([outer]) => outer)
   const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length
@@ -90,8 +81,7 @@ export const waterways: Waterway[] = features.map((f, id) => {
     cemt: f.properties.cemt,
     area: f.properties.oppervlak,
     color: colorByName.get(f.properties.vaarwegnm)!,
-    flowSpeed: FLOW_SPEED_BY_TYPE[f.properties.vwtype] ?? DEFAULT_FLOW_SPEED,
-    flowDir: flowDirection(polygons),
+    axis: flowDirection(polygons),
     polygons,
   }
 })

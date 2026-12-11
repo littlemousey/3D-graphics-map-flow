@@ -143,10 +143,11 @@
         "items": [
           "Rijkswaterstaat *Vaargeulen West-Nederland Zuid*: 45 polygons, 20 named waterways",
           "Downloaded as GeoJSON in **RD New** (EPSG:28992): flat, in metres",
-          "`utils/waterways.ts` loads it and adds color, flow speed and legend"
+          "`utils/waterways.ts` loads it and adds color and legend",
+          "`utils/flow.ts` adds measured flow from `flow.json` (see `npm run fetch-flow`)"
         ]
       },
-      { "type": "p", "className": "muted", "text": "Flow speed and direction are placeholders: the dataset has no flow information." }
+      { "type": "p", "className": "muted", "text": "Only five waterways have recorded speed and direction (14–16 April 2009); other waterways stay calm." }
     ]
   },
   {
@@ -202,32 +203,32 @@
   {
     "title": "Build, step 5: the fragment shader",
     "blocks": [
-      { "type": "p", "text": "Every pixel measures its distance along the flow direction, shifted by `time`, then feeds it to sine waves." },
+      { "type": "p", "text": "Every pixel measures its distance along the flow direction, shifted by the accumulated `phase`, then feeds it to sine waves and chevrons." },
       {
         "type": "code",
         "lines": [
           "float along = dot(vUv, flowDir);",
-          "float flowU = along - time * flowSpeed * 0.25;",
+          "float flowU = along - phase;",
           "",
-          "float wave1 = sin(flowU * 18.0 + time * 1.8) * 0.5 + 0.5;",
-          "float wave2 = sin(flowU * 11.0 - time * 1.2 + 2.1) * 0.5 + 0.5;",
+          "float wave1 = sin(flowU * 18.0) * 0.5 + 0.5;",
+          "float wave2 = sin(flowU * 11.0 + 2.1) * 0.5 + 0.5;",
           "float pattern = wave1 * 0.5 + wave2 * 0.3 + ripple * 0.2;",
           "",
           "col = mix(deepColor, shallowColor, pattern);"
         ]
       },
-      { "type": "p", "className": "muted", "text": "Bigger `flowSpeed` means the pattern moves faster downstream." }
+      { "type": "p", "className": "muted", "text": "`phase` grows with the measured speed, so faster water moves the pattern faster downstream." }
     ]
   },
   {
     "title": "Build, step 6: mesh and animation",
     "blocks": [
-      { "type": "p", "text": "`CanalMesh` combines geometry and `ShaderMaterial`. One `useFrame` callback advances the `time` uniform every frame." },
+      { "type": "p", "text": "`CanalMesh` combines geometry and `ShaderMaterial`. One `useFrame` callback adds the measured speed to the `phase` uniform every frame." },
       {
         "type": "code",
         "lines": [
           "useFrame((_, delta) => {",
-          "  u.time.value += delta      // no React re-render",
+          "  u.phase.value += delta * flow.speed   // no React re-render",
           "  u.highlight.value = selected ? 1 : 0",
           "  u.dim.value = dimmed ? 1 : 0",
           "})"
@@ -273,7 +274,7 @@
           "scene XY             (1 unit = 1 km)",
           "   ↓  ShapeGeometry",
           "triangles + UVs",
-          "   ↓  ShaderMaterial + time uniform",
+          "   ↓  ShaderMaterial + phase uniform",
           "animated water       (PDOK tiles underneath)",
           "   ↓  useFrame, 60 times per second",
           "screen"
@@ -287,8 +288,8 @@
       {
         "type": "ul",
         "items": [
-          "Replace placeholder flow with real flow or water-level data",
-          "Use a flow-direction field instead of one direction per waterway",
+          "Fetch flow live through a dev proxy, with the snapshot as fallback",
+          "Find more flow stations for the other waterways",
           "Dynamic tile loading for zooming in further"
         ]
       }

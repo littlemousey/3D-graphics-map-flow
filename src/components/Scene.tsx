@@ -6,6 +6,7 @@ import { BaseMap } from './BaseMap.tsx'
 
 interface SceneProps {
   selectedName: string | null
+  time: number
   onSelect: (name: string | null) => void
 }
 
@@ -21,7 +22,7 @@ interface SceneProps {
  * The canvas itself fills the viewport via the style prop.
  * Three.js handles the WebGL context, render loop, and resize events.
  */
-export function Scene({ selectedName, onSelect }: SceneProps) {
+export function Scene({ selectedName, time, onSelect }: SceneProps) {
   return (
     <Canvas
       style={{ position: 'absolute', inset: 0 }}
@@ -49,7 +50,7 @@ export function Scene({ selectedName, onSelect }: SceneProps) {
       <BaseMap />
 
       {/* All waterway surfaces with animated water shaders */}
-      <CanalLayer selectedName={selectedName} onSelect={onSelect} />
+      <CanalLayer selectedName={selectedName} time={time} onSelect={onSelect} />
 
       {/* Top-down view: left/right-drag pans, scroll zooms, rotation is off */}
       <OrbitControls
