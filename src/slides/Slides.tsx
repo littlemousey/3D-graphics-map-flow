@@ -8,6 +8,7 @@ type Block =
   | { type: 'code'; lines: string[] }
   | { type: 'flow'; steps: { label: string; note?: string }[] }
   | { type: 'table'; rows: { header: string; text: string }[] }
+  | { type: 'image'; src: string; alt: string }
 
 interface Slide {
   title: string
@@ -57,6 +58,8 @@ function renderBlock(block: Block, key: number): ReactNode {
           ))}
         </div>
       )
+    case 'image':
+      return <img key={key} src={block.src} alt={block.alt} />
     case 'table':
       return (
         <table key={key}>
@@ -78,6 +81,10 @@ const styles = `
 .deck ul { padding-left: 1.2em; } .deck li { margin-bottom: 0.6em; }
 .deck code { background: #11263f; padding: 1px 6px; border-radius: 4px; color: #8fd0ff; }
 .deck a { color: #8fd0ff; }
+.deck img { display: block; max-width: 100%; max-height: 40vh; margin: 0 0 3vh; border-radius: 8px; border: 1px solid #1a3a5c; }
+.deck .content.split { max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4vw; align-items: center; }
+.deck .media { justify-self: end; }
+.deck .media img { max-height: 60vh; margin: 0; }
 .deck .muted { color: #6a9dc0; font-size: 0.8em; }
 .deck .lead { font-size: 1.4em; }
 .deck .code { background: #07101d; border: 1px solid #1a3a5c; border-radius: 8px; padding: 16px 20px;
@@ -85,7 +92,7 @@ const styles = `
 .deck table { border-collapse: collapse; font-size: 0.85em; }
 .deck th { text-align: left; color: #8fd0ff; padding: 8px 24px 8px 0; white-space: nowrap; vertical-align: top; }
 .deck td { padding: 8px 0; }
-.deck .flow { display: flex; align-items: center; gap: 12px; margin-bottom: 4vh; font-size: 0.8em; }
+.deck .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 4vh; font-size: 0.8em; }
 .deck .flow div { background: #11263f; border: 1px solid #1a3a5c; border-radius: 8px; padding: 12px 16px; text-align: center; }
 .deck .flow small { display: block; color: #6a9dc0; font-size: 0.7em; margin-top: 4px; }
 .deck .footer { position: absolute; bottom: 16px; left: 0; right: 0; display: flex; justify-content: center; gap: 16px;
@@ -121,13 +128,20 @@ export default function Slides() {
   })
 
   const slide = slides[index]
+  const hasImage = slide.blocks.some(block => block.type === 'image')
 
   return (
     <div className="deck">
       <style>{styles}</style>
       <div className="bar" style={{ width: `${((index + 1) / slides.length) * 100}%` }} />
-      <h1>{slide.title}</h1>
-      <div className="content">{slide.blocks.map((block, i) => renderBlock(block, i))}</div>
+      {!hasImage && <h1>{slide.title}</h1>}
+      <div className={hasImage ? 'content split' : 'content'}>
+        <div>
+          {hasImage && <h1>{slide.title}</h1>}
+          {slide.blocks.map((block, i) => block.type !== 'image' && renderBlock(block, i))}
+        </div>
+        {hasImage && <div className="media">{slide.blocks.map((block, i) => block.type === 'image' && renderBlock(block, i))}</div>}
+      </div>
       <div className="footer">
         <button onClick={() => go(index - 1)} disabled={index === 0}>←</button>
         <span>{index + 1} / {slides.length}</span>

@@ -4,25 +4,78 @@
     "blocks": [
       { "type": "lead", "text": "Animated Dutch waterways in the browser with WebGL" },
       { "type": "p", "className": "muted", "text": "React · TypeScript · Vite · React Three Fiber · Three.js" },
-      { "type": "p", "className": "muted", "text": "Arrow keys or click to navigate · F for fullscreen · [back to the app](#/)" }
+      { "type": "p", "className": "muted", "text": "Arrow keys or click to navigate · F for fullscreen · [back to the app](#/)" },
+      { "type": "image", "src": "/slides/zuid-holland-waterways.png", "alt": "The app we are going to build, a map of the Zuid-Holland waterways" }
     ]
   },
   {
     "title": "What is WebGL?",
     "blocks": [
       {
+        "type": "lead",
+        "text": "A way to draw fast 2D and 3D graphics in a web page."
+      },
+      {
         "type": "ul",
         "items": [
-          "A JavaScript API for drawing on the **GPU**, straight from a `<canvas>`",
-          "Based on OpenGL ES; built into every modern browser, no plugins",
-          "You do not draw shapes: you send **buffers of numbers** and **small programs** (shaders)",
-          "The GPU runs those programs on thousands of vertices and pixels in parallel"
+          "Built into every modern browser; no plugin or install",
+          "It draws on a `<canvas>` element, like a picture that your code paints",
+          "It uses the **GPU** (graphics processor), which is built to draw millions of pixels at once",
+          "Every computer has a GPU: a separate graphics card, or one built into the main chip",
+          "Used for games, 3D product viewers, data visualisations and maps"
         ]
       }
     ]
   },
   {
-    "title": "How computer graphics works",
+    "title": "Why the GPU?",
+    "blocks": [
+      {
+        "type": "table",
+        "rows": [
+          { "header": "CPU", "text": "The main processor of your computer. It has a few cores (independent workers, often 4 to 16), each very fast and flexible. Best for complex, step-by-step tasks." },
+          { "header": "GPU", "text": "Thousands of smaller cores that run the same small program on many items at once. Best for work that splits into independent pieces, such as coloring pixels." }
+        ]
+      },
+      { "type": "p", "text": "A 1920×1080 screen has about 2 million pixels. Redrawn 60 times per second, that is over 120 million color calculations every second. That is exactly the job a GPU is made for." },
+      { "type": "p", "className": "muted", "text": "A GPU is slower on a single complex task, so it works alongside the CPU rather than replacing it." },
+      { "type": "p", "className": "muted", "text": "WebGL is the bridge that lets JavaScript hand work to the GPU." }
+    ]
+  },
+  {
+    "title": "What do we want to build?",
+    "blocks": [
+      { "type": "lead", "text": "A map of Dutch flowing waterways" },
+      {
+        "type": "ul",
+        "items": [
+          "Render waterway shapes (Nieuwe Maas, Oude Maas, Lek and more) on top of a map",
+          "Waves that flow in the **measured direction and speed**; the tide reverses the flow over time",
+          "Click a waterway to see details",
+          "A time slider to replay recorded data"
+        ]
+      },
+      { "type": "p", "className": "muted", "text": "Goal: learn WebGL by building something visual from real data." }
+    ]
+  },
+  {
+    "title": "The plan: how do we get there?",
+    "blocks": [
+      {
+        "type": "flow",
+        "steps": [
+          { "label": "1. Data", "note": "shapes + flow" },
+          { "label": "2. Coordinates", "note": "meters to scene" },
+          { "label": "3. Triangles", "note": "shapes for the GPU" },
+          { "label": "4. Shaders", "note": "animated water" },
+          { "label": "5. Interaction", "note": "click, pan, zoom" }
+        ]
+      },
+      { "type": "p", "text": "First a few basic graphics concepts, then the tools and data, then we build it step by step." }
+    ]
+  },
+  {
+    "title": "Concept 1: everything is triangles",
     "blocks": [
       {
         "type": "p",
@@ -31,9 +84,9 @@
       {
         "type": "ul",
         "items": [
-          "Curved surfaces are approximated by many small triangles; more triangles give smoother curves",
-          "A triangle is always flat and always has exactly 3 corners, so the GPU can process millions of them in parallel",
-          "Each vertex carries data: position, UV coordinates, and optionally a normal or color"
+          "A curved surface is many small flat triangles; more triangles give smoother curves",
+          "A triangle always has exactly 3 corners, so the GPU can process millions of them in parallel",
+          "Each vertex carries data: position, UV coordinates (a position on a texture) and optionally a color"
         ]
       },
       {
@@ -46,34 +99,27 @@
           "])"
         ]
       },
-      {
-        "type": "flow",
-        "steps": [
-          { "label": "Mesh", "note": "vertices + triangles" },
-          { "label": "Transform", "note": "move into camera view" },
-          { "label": "Rasterize", "note": "find covered pixels" },
-          { "label": "Pixels", "note": "color each one" }
-        ]
-      },
-      { "type": "p", "className": "muted", "text": "The whole picture is redrawn every frame, usually 60 times per second." }
+      { "type": "p", "text": "Each line of three numbers is the x, y, z position of one corner, and three corners make one triangle." },
+      { "type": "image", "src": "/slides/everything_is_triangles.jpeg", "alt": "A bunny mesh shown at four levels of detail, from few large triangles to many small ones" }
     ]
   },
   {
-    "title": "The rendering pipeline",
+    "title": "Concept 2: shaders color the triangles",
     "blocks": [
+      { "type": "p", "text": "A **shader** is a tiny program that runs on the GPU, written in a language called GLSL (next slide). WebGL needs two of them:" },
       {
         "type": "flow",
         "steps": [
           { "label": "Vertices", "note": "positions, UVs" },
-          { "label": "Vertex shader", "note": "runs per vertex" },
-          { "label": "Rasterizer", "note": "triangles → pixels" },
-          { "label": "Fragment shader", "note": "runs per pixel" },
+          { "label": "Vertex shader", "note": "where does each corner go?" },
+          { "label": "Rasterizer", "note": "which pixels are covered?" },
+          { "label": "Fragment shader", "note": "what color is each pixel?" },
           { "label": "Screen" }
         ]
       },
       {
         "type": "p",
-        "text": "Shaders are written in **GLSL**. **Uniforms** are values set from JavaScript (for example `time`); **varyings** pass data from vertex to fragment shader."
+        "text": "The whole picture is redrawn every frame, usually 60 times per second. A **uniform** is a value that stays the same for every pixel in one frame but can change from frame to frame. JavaScript sets it (for example `time`), and the shader reads it to animate the picture."
       }
     ]
   },
@@ -82,14 +128,14 @@
     "blocks": [
       {
         "type": "p",
-        "text": "GLSL (OpenGL Shading Language) is a C-like language for writing **shaders**, the small programs that run on the GPU."
+        "text": "GLSL (OpenGL Shading Language) is the C-like language shaders are written in. We need our own shader because Three.js's built-in materials only give plain colors, lighting and textures. None of them animates water along measured flow, so we write that effect ourselves."
       },
       {
         "type": "ul",
         "items": [
           "The vertex shader runs once per vertex; the fragment shader runs once per pixel, in parallel",
-          "Built-in types: `float`, `vec2`, `vec3`, `vec4` (2 to 4 numbers) and `mat4` (a 4x4 matrix)",
-          "Built-in functions such as `sin`, `dot`, `mix` and `normalize` work on whole vectors at once",
+          "Built-in types: `float`, `vec2`, `vec3`, `vec4` (2 to 4 numbers, such as x/y/z or red/green/blue)",
+          "Built-in functions such as `sin`, `dot` and `mix` work on whole vectors at once",
           "The browser compiles shaders when the page loads; syntax errors appear in the console"
         ]
       },
@@ -100,8 +146,7 @@
           "vec3 blue   = vec3(0.0, 0.0, 1.0);",
           "vec3 purple = mix(red, blue, 0.5);  // halfway between"
         ]
-      },
-      { "type": "p", "className": "muted", "text": "Uniforms such as `time` are set from JavaScript; the shader only reads them." }
+      }
     ]
   },
   {
@@ -116,23 +161,37 @@
           "Writing your own matrices, camera, resize and render loop"
         ]
       },
-      { "type": "p", "text": "A library handles this plumbing, so we can focus on the map and the shader." }
+      { "type": "p", "text": "Libraries handle this plumbing, so we can focus on the map and the shader." }
     ]
   },
   {
-    "title": "Why this setup?",
+    "title": "Our toolbox: libraries",
     "blocks": [
       {
         "type": "table",
         "rows": [
           { "header": "Three.js", "text": "The standard WebGL library: geometry, cameras, textures, `ShaderMaterial`" },
           { "header": "React Three Fiber", "text": "Describe the scene as React components; mouse events, `useFrame` loop and resize are built in" },
-          { "header": "drei", "text": "Ready-made helpers, such as `OrbitControls` for pan and zoom" },
-          { "header": "TypeScript", "text": "Typed uniforms, props and GeoJSON data catch mistakes early" },
+          { "header": "drei", "text": "A companion library of ready-made helpers for React Three Fiber, such as `OrbitControls` for pan and zoom" },
+          { "header": "React + TypeScript", "text": "UI and state, with typed uniforms, props and GeoJSON data that catch mistakes early" },
           { "header": "Vite", "text": "Instant dev server; a small plugin lets us import `.geojson` directly" },
-          { "header": "Custom GLSL", "text": "Full control over the water look, and the main WebGL learning goal" }
+          { "header": "Custom GLSL", "text": "Our own water look, and the main WebGL learning goal" }
         ]
       }
+    ]
+  },
+  {
+    "title": "Our toolbox: data sources",
+    "blocks": [
+      {
+        "type": "table",
+        "rows": [
+          { "header": "Waterway shapes", "text": "Rijkswaterstaat *Vaargeulen West-Nederland Zuid*, from the [Nationaal Georegister](https://nationaalgeoregister.nl): 45 polygons, 20 named waterways" },
+          { "header": "Map tiles", "text": "[PDOK](https://www.pdok.nl) BRT Achtergrondkaart (grey): free map images" },
+          { "header": "Flow speed and direction", "text": "Rijkswaterstaat Waterwebservices: free, no API key" }
+        ]
+      },
+      { "type": "p", "className": "muted", "text": "All three are open Dutch government data. Only five waterways have recorded flow (14–16 April 2009); the others stay calm." }
     ]
   },
   {
@@ -141,13 +200,11 @@
       {
         "type": "ul",
         "items": [
-          "Rijkswaterstaat *Vaargeulen West-Nederland Zuid*: 45 polygons, 20 named waterways",
-          "Downloaded as GeoJSON in **RD New** (EPSG:28992): flat, in metres",
-          "`utils/waterways.ts` loads it and adds color and legend",
+          "The waterways are GeoJSON polygons in **RD New** (EPSG:28992): flat, in metres",
+          "`utils/waterways.ts` loads them and adds color and legend",
           "`utils/flow.ts` adds measured flow from `flow.json` (see `npm run fetch-flow`)"
         ]
-      },
-      { "type": "p", "className": "muted", "text": "Only five waterways have recorded speed and direction (14–16 April 2009); other waterways stay calm." }
+      }
     ]
   },
   {
@@ -184,7 +241,7 @@
   {
     "title": "Build, step 4: the vertex shader",
     "blocks": [
-      { "type": "p", "text": "Minimal: pass the UV on and move the vertex into clip space." },
+      { "type": "p", "text": "Minimal: pass the UV on and move the vertex into clip space (its final place on screen)." },
       {
         "type": "code",
         "lines": [
@@ -197,7 +254,7 @@
           "}"
         ]
       },
-      { "type": "p", "className": "muted", "text": "`shaders/water.ts`" }
+      { "type": "p", "className": "muted", "text": "`shaders/water.ts`. A **varying** passes data from the vertex to the fragment shader." }
     ]
   },
   {
@@ -283,6 +340,20 @@
     ]
   },
   {
+    "title": "Where to learn more",
+    "blocks": [
+      {
+        "type": "table",
+        "rows": [
+          { "header": "WebGL basics", "text": "[MDN WebGL API](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API) and [WebGL Fundamentals](https://webglfundamentals.org)" },
+          { "header": "Shaders", "text": "[The Book of Shaders](https://thebookofshaders.com): a gentle, interactive intro to GLSL" },
+          { "header": "Three.js", "text": "[Three.js documentation and examples](https://threejs.org/docs/)" },
+          { "header": "React Three Fiber", "text": "[R3F documentation](https://docs.pmnd.rs/react-three-fiber)" }
+        ]
+      }
+    ]
+  },
+  {
     "title": "Next steps",
     "blocks": [
       {
@@ -293,6 +364,14 @@
           "Dynamic tile loading for zooming in further"
         ]
       }
+    ]
+  },
+  {
+    "title": "Try it yourself",
+    "blocks": [
+      { "type": "lead", "text": "All code is open source." },
+      { "type": "p", "text": "[github.com/littlemousey/3D-graphics-map-flow](https://github.com/littlemousey/3D-graphics-map-flow)" },
+      { "type": "p", "className": "muted", "text": "Questions?" }
     ]
   }
 ]
