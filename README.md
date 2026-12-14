@@ -2,6 +2,8 @@
 
 A WebGL learning project that renders real Dutch waterways with an animated water shader on top of a map. Built with **React**, **TypeScript**, **Vite**, and **React Three Fiber** (Three.js).
 
+**Live demo:** [littlemousey.github.io/3D-graphics-map-flow](https://littlemousey.github.io/3D-graphics-map-flow/)
+
 ## What it renders
 
 The app shows the main waterways of the Rotterdam / Biesbosch area (Nieuwe Maas, Nieuwe Waterweg, Oude Maas, Hollandsch Diep, Lek and others) over a grey PDOK map:
