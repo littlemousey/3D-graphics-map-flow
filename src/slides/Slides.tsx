@@ -59,7 +59,7 @@ function renderBlock(block: Block, key: number): ReactNode {
         </div>
       )
     case 'image':
-      return <img key={key} src={block.src} alt={block.alt} />
+      return <img key={key} src={import.meta.env.BASE_URL + block.src.replace(/^\//, '')} alt={block.alt} />
     case 'table':
       return (
         <table key={key}>
